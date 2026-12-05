@@ -459,8 +459,8 @@ function calcPGMOptimal(selected) {
 
 // ── MONDAY.COM ──
 const DIARIO_BOARDS = {
-  2026: 18391336187,
-  2027: 18428784235,
+  2026: { id: 18391336187, pgmCol: "board_relation_mm8br91r" },
+  2027: { id: 18428784235, pgmCol: "board_relation_mm8bcatw" },
 };
 const MONDAY_BOARD_ESTUDIOS = 6714927670;
 const ALL_DIARIO_BOARDS = [
@@ -625,7 +625,9 @@ export default function App() {
   const specInd = useMemo(() => selected.filter(s => s.ind && !s.ind.includes("No requiere") && s.ind.trim()), [selected]);
   const maxAy = useMemo(() => { const a = selected.map(s => s.ay).filter(a => a > 0); return a.length ? Math.max(...a) : 0; }, [selected]);
 
-  const activeBoardId = DIARIO_BOARDS[mBoardYear] || DIARIO_BOARDS[2027];
+  const activeBoard = DIARIO_BOARDS[mBoardYear] || DIARIO_BOARDS[2027];
+  const activeBoardId = activeBoard.id;
+  const activePgmCol = activeBoard.pgmCol;
 
   const loadGroups = async (boardId) => {
     const d = await mondayApi(mToken, `query { boards(ids: [${boardId}]) { groups { id title } } }`);
@@ -647,7 +649,7 @@ export default function App() {
 
   const changeYear = async (yr) => {
     setMBoardYear(yr); setMGroupId(""); setMGroups([]);
-    if (mToken) { try { await loadGroups(DIARIO_BOARDS[yr]); } catch {} }
+    if (mToken) { try { await loadGroups(DIARIO_BOARDS[yr].id); } catch {} }
   };
 
   const doSearch = async () => {
@@ -726,7 +728,7 @@ export default function App() {
       const colObj = {
         dropdown0__1: { labels: studyNames },
         conectar_tableros__1: { item_ids: studyIds },
-        board_relation_mm8br91r: { item_ids: pgmItemIds },
+        [activePgmCol]: { item_ids: pgmItemIds },
         cost: totalFinal.toString(),
         date: { date: new Date().toISOString().split("T")[0] },
         dup__of_telefono62: { phone: normalizedPhone, countryShortName: "MX" },
