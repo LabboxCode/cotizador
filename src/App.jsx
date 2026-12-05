@@ -409,31 +409,65 @@ function calcOrthinCost(selected) {
   return totalCost;
 }
 
+// ── PGM OPTIMIZATION ──
+// Study name → optimization category (only studies that participate in matrix combos)
+const PGM_CAT_MAP = {
+  "Perfil Bioquimico 24 Elementos": "PB24",
+  "Perfil Hepatico": "PFH",
+  "Perfil de Lipidos": "LIP",
+  "Electrolitos Sericos (Sodio Potasio y Cloro)": "ELEC",
+  "Indice de Saturacion de Transferrina %": "FE",
+  "Proteina C Reactiva": "PCR",
+  "Insulina Serica": "INS",
+  "HOMA": "INS",
+  "TSH (Hormona Estimulante Tiroides)": "TSH",
+  "Quimica Sanguinea 6 Elementos (Con Colesterol)": "QS",
+  "Quimica Sanguinea 5 Elementos": "QS",
+};
+// Matrix: combo key → {c: optimal PGM claves, p: cost con IVA, s: separado cost}
+const PGM_MATRIX = {"PB24":{"c":["PBIQ"],"p":242.44},"PB24+PFH":{"c":["PB27","PLIPC"],"p":268.2,"s":497.64},"PB24+LIP":{"c":["PB27","PLIPR"],"p":457.92,"s":525.25},"PB24+FE":{"c":["PBIQ","HRCS"],"p":364.26},"PB24+PCR":{"c":["PBIQ","PCRE"],"p":387.0},"PB24+INS":{"c":["PBIQ","INSU"],"p":360.35},"PB24+TSH":{"c":["PBIQ","PTIRS"],"p":334.08},"QS+PFH":{"c":["PB27","PLIPC"],"p":268.2,"s":370.04},"QS+LIP":{"c":["PLIPR","QSA4"],"p":371.83,"s":397.65},"QS+ELEC":{"c":["QSA6","ENAK"],"p":190.24},"QS+FE":{"c":["QSA6","HRCS"],"p":236.66},"QS+PCR":{"c":["QSA6","PCRE"],"p":259.4},"QS+INS":{"c":["QSA6","INSU"],"p":232.75},"QS+TSH":{"c":["QSA6","PTIRS"],"p":206.48},"PFH+LIP":{"c":["PB27","PLIPR"],"p":457.92,"s":538.01},"PFH+ELEC":{"c":["PB27","PLIPC"],"p":268.2,"s":330.6},"PFH+FE":{"c":["PFH","HRCS"],"p":377.02},"PFH+PCR":{"c":["PFH","PCRE"],"p":399.76},"PFH+INS":{"c":["PFH","INSU"],"p":373.11},"PFH+TSH":{"c":["PFH","PTIRS"],"p":346.84},"LIP+ELEC":{"c":["PLIPR","ENAK"],"p":358.21},"LIP+FE":{"c":["PLIPR","HRCS"],"p":404.63},"LIP+PCR":{"c":["PLIPR","PCRE"],"p":427.37},"LIP+INS":{"c":["PLIPR","INSU"],"p":400.72},"LIP+TSH":{"c":["PLIPR","PTIRS"],"p":374.45},"ELEC+FE":{"c":["ENAK","HRCS"],"p":197.22},"ELEC+PCR":{"c":["ENAK","PCRE"],"p":219.96},"ELEC+INS":{"c":["ENAK","INSU"],"p":193.31},"ELEC+TSH":{"c":["ENAK","PTIRS"],"p":167.04},"FE+PCR":{"c":["HRCS","PCRE"],"p":266.38},"FE+INS":{"c":["HRCS","INSU"],"p":239.74},"FE+TSH":{"c":["HRCS","PTIRS"],"p":213.46},"PCR+INS":{"c":["PCRE","INSU"],"p":262.47},"PCR+TSH":{"c":["PCRE","PTIRS"],"p":236.2},"INS+TSH":{"c":["INSU","PTIRS"],"p":209.55},"PB24+PFH+LIP":{"c":["PB27","PLIPR"],"p":457.92,"s":780.45},"PB24+PFH+FE":{"c":["HRCS","PB27","PLIPC"],"p":390.02,"s":619.46},"PB24+PFH+PCR":{"c":["PCRE","PB27","PLIPC"],"p":412.76,"s":642.2},"PB24+PFH+INS":{"c":["INSU","PB27","PLIPC"],"p":386.11,"s":615.55},"PB24+PFH+TSH":{"c":["PTIRS","PB27","PLIPC"],"p":359.84,"s":589.28},"PB24+LIP+FE":{"c":["HRCS","PB27","PLIPR"],"p":579.74,"s":647.07},"PB24+LIP+PCR":{"c":["PB35"],"p":491.84,"s":669.81},"PB24+LIP+INS":{"c":["INSU","PB27","PLIPR"],"p":575.83,"s":643.16},"PB24+LIP+TSH":{"c":["PB35"],"p":491.84,"s":616.89},"PB24+FE+PCR":{"c":["PBIQ","HRCS","PCRE"],"p":508.82},"PB24+FE+INS":{"c":["PBIQ","HRCS","INSU"],"p":482.18},"PB24+FE+TSH":{"c":["PBIQ","HRCS","PTIRS"],"p":455.9},"PB24+PCR+INS":{"c":["PBIQ","PCRE","INSU"],"p":504.91},"PB24+PCR+TSH":{"c":["PBIQ","PCRE","PTIRS"],"p":478.64},"PB24+INS+TSH":{"c":["PBIQ","INSU","PTIRS"],"p":451.99},"QS+PFH+LIP":{"c":["PB27","PLIPR"],"p":457.92,"s":652.85},"QS+PFH+ELEC":{"c":["PB27","PLIPC"],"p":268.2,"s":445.44},"QS+PFH+FE":{"c":["HRCS","PB27","PLIPC"],"p":390.02,"s":491.86},"QS+PFH+PCR":{"c":["PCRE","PB27","PLIPC"],"p":412.76,"s":514.6},"QS+PFH+INS":{"c":["INSU","PB27","PLIPC"],"p":386.11,"s":487.95},"QS+PFH+TSH":{"c":["PTIRS","PB27","PLIPC"],"p":359.84,"s":461.68},"QS+LIP+ELEC":{"c":["PLIPR","QSA4","ENAK"],"p":447.23,"s":473.05},"QS+LIP+FE":{"c":["PLIPR","QSA4","HRCS"],"p":493.65,"s":519.47},"QS+LIP+PCR":{"c":["PB35"],"p":491.84,"s":542.21},"QS+LIP+INS":{"c":["PLIPR","QSA4","INSU"],"p":489.74,"s":515.56},"QS+LIP+TSH":{"c":["PLIPR","QSA4","PTIRS"],"p":463.47,"s":489.29},"QS+ELEC+FE":{"c":["QSA6","ENAK","HRCS"],"p":312.06},"QS+ELEC+PCR":{"c":["QSA6","ENAK","PCRE"],"p":334.8},"QS+ELEC+INS":{"c":["QSA6","ENAK","INSU"],"p":308.15},"QS+ELEC+TSH":{"c":["QSA6","ENAK","PTIRS"],"p":281.88},"QS+FE+PCR":{"c":["QSA6","HRCS","PCRE"],"p":381.22},"QS+FE+INS":{"c":["QSA6","HRCS","INSU"],"p":354.58},"QS+FE+TSH":{"c":["QSA6","HRCS","PTIRS"],"p":328.3},"QS+PCR+INS":{"c":["QSA6","PCRE","INSU"],"p":377.31},"QS+PCR+TSH":{"c":["QSA6","PCRE","PTIRS"],"p":351.04},"QS+INS+TSH":{"c":["QSA6","INSU","PTIRS"],"p":324.39},"PFH+LIP+ELEC":{"c":["PB27","PLIPR"],"p":457.92,"s":613.41},"PFH+LIP+FE":{"c":["HRCS","PB27","PLIPR"],"p":579.74,"s":659.83},"PFH+LIP+PCR":{"c":["PB35"],"p":491.84,"s":682.57},"PFH+LIP+INS":{"c":["INSU","PB27","PLIPR"],"p":575.83,"s":655.92},"PFH+LIP+TSH":{"c":["PB35"],"p":491.84,"s":629.65},"PFH+ELEC+FE":{"c":["HRCS","PB27","PLIPC"],"p":390.02,"s":452.42},"PFH+ELEC+PCR":{"c":["PCRE","PB27","PLIPC"],"p":412.76,"s":475.16},"PFH+ELEC+INS":{"c":["INSU","PB27","PLIPC"],"p":386.11,"s":448.51},"PFH+ELEC+TSH":{"c":["PTIRS","PB27","PLIPC"],"p":359.84,"s":422.24},"PFH+FE+PCR":{"c":["PFH","HRCS","PCRE"],"p":521.58},"PFH+FE+INS":{"c":["PFH","HRCS","INSU"],"p":494.94},"PFH+FE+TSH":{"c":["PFH","HRCS","PTIRS"],"p":468.66},"PFH+PCR+INS":{"c":["PFH","PCRE","INSU"],"p":517.67},"PFH+PCR+TSH":{"c":["PFH","PCRE","PTIRS"],"p":491.4},"PFH+INS+TSH":{"c":["PFH","INSU","PTIRS"],"p":464.75},"PB24+PFH+LIP+PCR":{"c":["PB35"],"p":491.84,"s":925.01},"PB24+PFH+LIP+TSH":{"c":["PB35"],"p":491.84,"s":872.09},"PB24+PFH+LIP+FE":{"c":["HRCS","PB27","PLIPR"],"p":579.74,"s":902.27},"PB24+PFH+LIP+INS":{"c":["INSU","PB27","PLIPR"],"p":575.83,"s":898.36},"PB24+PFH+FE+PCR":{"c":["HRCS","PCRE","PB27","PLIPC"],"p":534.58,"s":764.02},"PB24+PFH+FE+INS":{"c":["HRCS","INSU","PB27","PLIPC"],"p":507.94,"s":737.38},"PB24+PFH+FE+TSH":{"c":["HRCS","PTIRS","PB27","PLIPC"],"p":481.66,"s":711.1},"PB24+PFH+PCR+INS":{"c":["PCRE","INSU","PB27","PLIPC"],"p":530.67,"s":760.11},"PB24+PFH+PCR+TSH":{"c":["PB35"],"p":491.84,"s":733.84},"PB24+PFH+INS+TSH":{"c":["INSU","PTIRS","PB27","PLIPC"],"p":477.75,"s":707.19},"QS+PFH+LIP+PCR":{"c":["PB35"],"p":491.84,"s":797.41},"QS+PFH+LIP+TSH":{"c":["PB35"],"p":491.84,"s":744.49},"QS+PFH+LIP+FE":{"c":["HRCS","PB27","PLIPR"],"p":579.74,"s":774.67},"QS+PFH+LIP+INS":{"c":["INSU","PB27","PLIPR"],"p":575.83,"s":770.76},"QS+PFH+ELEC+FE":{"c":["HRCS","PB27","PLIPC"],"p":390.02,"s":567.26},"QS+PFH+ELEC+PCR":{"c":["PCRE","PB27","PLIPC"],"p":412.76,"s":590.0},"QS+PFH+ELEC+INS":{"c":["INSU","PB27","PLIPC"],"p":386.11,"s":563.35},"QS+PFH+ELEC+TSH":{"c":["PTIRS","PB27","PLIPC"],"p":359.84,"s":537.08},"QS+PFH+FE+PCR":{"c":["HRCS","PCRE","PB27","PLIPC"],"p":534.58,"s":636.42},"QS+PFH+FE+INS":{"c":["HRCS","INSU","PB27","PLIPC"],"p":507.94,"s":609.78},"QS+PFH+FE+TSH":{"c":["HRCS","PTIRS","PB27","PLIPC"],"p":481.66,"s":583.5},"QS+PFH+PCR+INS":{"c":["PCRE","INSU","PB27","PLIPC"],"p":530.67,"s":632.51},"QS+PFH+PCR+TSH":{"c":["PB35"],"p":491.84,"s":606.24},"QS+PFH+INS+TSH":{"c":["INSU","PTIRS","PB27","PLIPC"],"p":477.75,"s":579.59}};
+// Category sort order for building the matrix key
+const CAT_ORDER = ["PB24","QS","PFH","LIP","ELEC","FE","PCR","INS","TSH"];
+
+function calcPGMOptimal(selected) {
+  // 1. Identify categories from selected studies
+  const cats = new Set();
+  const catStudies = new Set(); // study names that mapped to a category
+  selected.forEach(s => {
+    const cat = PGM_CAT_MAP[s.n];
+    if (cat) { cats.add(cat); catStudies.add(s.n); }
+  });
+  // If both QS and PB24 are selected, PB24 takes priority (it's the larger profile)
+  if (cats.has("PB24") && cats.has("QS")) cats.delete("QS");
+
+  // 2. Build sorted key and look up matrix
+  const catArray = CAT_ORDER.filter(c => cats.has(c));
+  const key = catArray.join("+");
+  const matrixEntry = key ? PGM_MATRIX[key] : null;
+
+  // 3. For studies NOT in a category, they use their individual PGM code
+  const individualStudies = selected.filter(s => !catStudies.has(s.n));
+
+  return {
+    categories: catArray,
+    key,
+    matrixEntry, // {c: claves, p: cost, s: separado cost} or null
+    individualStudies,
+    catStudies: Array.from(catStudies),
+  };
+}
+
 // ── MONDAY.COM ──
+const DIARIO_BOARDS = {
+  2026: 18391336187,
+  2027: 18428784235,
+};
 const MONDAY_BOARD_ESTUDIOS = 6714927670;
 const ALL_DIARIO_BOARDS = [
   { year: 2022, id: 2467548914 }, { year: 2023, id: 1587343035 },
   { year: 2024, id: 5691055183 }, { year: 2025, id: 8104979141 },
   { year: 2026, id: 18391336187 }, { year: 2027, id: 18428784235 }
 ];
-// Fecha de hoy en hora de Ciudad de México (no UTC) y Diario del año correspondiente.
-// Cuando exista un Diario nuevo (ej. 2028), basta con agregarlo a ALL_DIARIO_BOARDS.
-const TZ_MX = "America/Mexico_City";
-const MESES_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
-function hoyMx() {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: TZ_MX, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const get = (type) => parts.find(x => x.type === type).value;
-  return { y: Number(get("year")), m: Number(get("month")), iso: get("year") + "-" + get("month") + "-" + get("day") };
-}
-function diarioBoardId(year) {
-  const b = ALL_DIARIO_BOARDS.find(x => x.year === year);
-  return b ? b.id : null;
-}
-function grupoDelMes(groups, hoy) {
-  const want = normName(MESES_ES[hoy.m - 1] + " " + hoy.y);
-  const g = groups.find(x => normName(x.title) === want);
-  return g ? g.id : (groups.length ? groups[0].id : "");
-}
 const SEARCH_COLS = ["date","estado_1","cost","fecha","texto","status","dup__of_reason","estado_17","ubicaci_n","correo"];
 
 async function mondayApi(token, query) {
@@ -554,6 +588,7 @@ export default function App() {
   const [mResult, setMResult] = useState(null);
   const [mPatient, setMPatient] = useState(null);
   const [mSearching, setMSearching] = useState(false);
+  const [mBoardYear, setMBoardYear] = useState(new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()); // Dec→next year
 
   useState(() => {
     if (typeof window === "undefined") return;
@@ -577,6 +612,7 @@ export default function App() {
 
   const pkgResult = useMemo(() => detectPackages(selected, isSocio), [selected, isSocio]);
   const orthinCost = useMemo(() => calcOrthinCost(selected), [selected]);
+  const pgmOpt = useMemo(() => calcPGMOptimal(selected), [selected]);
   const { matched: pkgs, individual: indStudies, indSubtotal, indFinal, pkgTotal, totalFinal, notices, upsell, consumed } = pkgResult;
   const rawSubtotal = selected.reduce((s, x) => s + x.p, 0);
   const compTotal = selected.reduce((s, x) => {
@@ -589,31 +625,29 @@ export default function App() {
   const specInd = useMemo(() => selected.filter(s => s.ind && !s.ind.includes("No requiere") && s.ind.trim()), [selected]);
   const maxAy = useMemo(() => { const a = selected.map(s => s.ay).filter(a => a > 0); return a.length ? Math.max(...a) : 0; }, [selected]);
 
+  const activeBoardId = DIARIO_BOARDS[mBoardYear] || DIARIO_BOARDS[2027];
+
+  const loadGroups = async (boardId) => {
+    const d = await mondayApi(mToken, `query { boards(ids: [${boardId}]) { groups { id title } } }`);
+    setMGroups(d.boards[0].groups);
+    if (d.boards[0].groups.length) setMGroupId(d.boards[0].groups[0].id);
+  };
+
   const openMonday = async () => {
     setShowMonday(true); setMResult(null); setMPatient(null);
     if (mToken) {
-      try {
-        const hoy = hoyMx();
-        const boardId = diarioBoardId(hoy.y);
-        if (!boardId) { setMResult({ error: "No hay tablero Diario " + hoy.y + " configurado en el Cotizador" }); return; }
-        const d = await mondayApi(mToken, `query { boards(ids: [${boardId}]) { groups { id title } } }`);
-        setMGroups(d.boards[0].groups);
-        if (!mGroupId && d.boards[0].groups.length) setMGroupId(grupoDelMes(d.boards[0].groups, hoy));
-      } catch { setMResult({ error: "Token inválido" }); }
+      try { await loadGroups(activeBoardId); } catch { setMResult({ error: "Token inválido" }); }
     }
   };
 
   const saveToken = async () => {
     try { localStorage.setItem("lbx_mt", mToken); } catch {}
-    try {
-      const hoy = hoyMx();
-      const boardId = diarioBoardId(hoy.y);
-      if (!boardId) { setMResult({ error: "No hay tablero Diario " + hoy.y + " configurado en el Cotizador" }); return; }
-      const d = await mondayApi(mToken, `query { boards(ids: [${boardId}]) { groups { id title } } }`);
-      setMGroups(d.boards[0].groups);
-      if (d.boards[0].groups.length) setMGroupId(grupoDelMes(d.boards[0].groups, hoy));
-      setMResult(null);
-    } catch { setMResult({ error: "Token inválido" }); }
+    try { await loadGroups(activeBoardId); setMResult(null); } catch { setMResult({ error: "Token inválido" }); }
+  };
+
+  const changeYear = async (yr) => {
+    setMBoardYear(yr); setMGroupId(""); setMGroups([]);
+    if (mToken) { try { await loadGroups(DIARIO_BOARDS[yr]); } catch {} }
   };
 
   const doSearch = async () => {
@@ -635,21 +669,50 @@ export default function App() {
     if (!mName.trim() || !mGroupId) return;
     setMLoading(true);
     try {
-      const hoy = hoyMx();
-      const boardId = diarioBoardId(hoy.y);
-      if (!boardId) throw new Error("No hay tablero Diario " + hoy.y + " configurado en el Cotizador");
-      const sd = await mondayApi(mToken, `query { boards(ids: [${MONDAY_BOARD_ESTUDIOS}]) { items_page(limit: 500) { cursor items { id name } } } }`);
+      // Fetch all items from Estudios board WITH PGM codes
+      const sd = await mondayApi(mToken, `query { boards(ids: [${MONDAY_BOARD_ESTUDIOS}]) { items_page(limit: 500) { cursor items { id name column_values(ids: ["text_mm8brxjs"]) { id text } } } } }`);
       let allItems = sd.boards[0].items_page.items;
       let cursor = sd.boards[0].items_page.cursor;
       while (cursor) {
-        const nd = await mondayApi(mToken, `query { next_items_page(limit: 500, cursor: "${cursor}") { cursor items { id name } } }`);
+        const nd = await mondayApi(mToken, `query { next_items_page(limit: 500, cursor: "${cursor}") { cursor items { id name column_values(ids: ["text_mm8brxjs"]) { id text } } } }`);
         allItems = [...allItems, ...nd.next_items_page.items];
         cursor = nd.next_items_page.cursor;
       }
+      // Build name→ID and pgmCode→ID maps
       const nameMap = {};
-      allItems.forEach(i => { nameMap[i.name.toLowerCase().trim()] = parseInt(i.id); });
+      const pgmCodeMap = {};
+      allItems.forEach(i => {
+        const id = parseInt(i.id);
+        nameMap[i.name.toLowerCase().trim()] = id;
+        const pgmCode = (i.column_values?.find(c => c.id === "text_mm8brxjs")?.text || "").trim();
+        if (pgmCode && !pgmCode.includes(",")) {
+          pgmCodeMap[pgmCode] = id; // Only map single-code items
+        }
+      });
       const studyNames = selected.map(s => s.n);
       const studyIds = selected.map(s => nameMap[s.n.toLowerCase().trim()]).filter(Boolean);
+
+      // Build PGM item IDs from optimization
+      const pgmItemIds = [];
+      if (pgmOpt.matrixEntry) {
+        // Add optimized PGM claves
+        pgmOpt.matrixEntry.c.forEach(code => {
+          const id = pgmCodeMap[code];
+          if (id && !pgmItemIds.includes(id)) pgmItemIds.push(id);
+        });
+      } else {
+        // No matrix optimization — add each study's direct PGM code
+        pgmOpt.catStudies.forEach(name => {
+          const id = nameMap[name.toLowerCase().trim()];
+          if (id && !pgmItemIds.includes(id)) pgmItemIds.push(id);
+        });
+      }
+      // Add individual (non-category) studies to PGM column too
+      pgmOpt.individualStudies.forEach(s => {
+        const id = nameMap[s.n.toLowerCase().trim()];
+        if (id && !pgmItemIds.includes(id)) pgmItemIds.push(id);
+      });
+      console.log("[Cotizador] PGM claves:", pgmOpt.matrixEntry?.c, "PGM item IDs:", pgmItemIds);
 
       // Normalize phone to 521 + 10 digits
       const rawDigits = mPhone.replace(/\D/g,"");
@@ -659,25 +722,25 @@ export default function App() {
       else if (rawDigits.length === 13 && rawDigits.startsWith("521")) normalizedPhone = rawDigits;
 
       // Build column values
+      const boardId = activeBoardId;
       const colObj = {
         dropdown0__1: { labels: studyNames },
         conectar_tableros__1: { item_ids: studyIds },
+        board_relation_mm8br91r: { item_ids: pgmItemIds },
         cost: totalFinal.toString(),
-        date: { date: hoy.iso },
+        date: { date: new Date().toISOString().split("T")[0] },
         dup__of_telefono62: { phone: normalizedPhone, countryShortName: "MX" },
         estado_15: { label: (mPatient && mPatient.hasDone) ? "Recurrent" : "New" }
       };
 
       // Add patient data if found
       if (mPatient && !mPatient.notFound) {
-        console.log("[Cotizador] Patient data to send:", JSON.stringify(mPatient));
         if (mPatient.f_nacimiento) colObj.fecha = { date: mPatient.f_nacimiento.slice(0,10) };
         if (mPatient.notas) colObj.texto = mPatient.notas;
         if (mPatient.zona) colObj.status = { label: mPatient.zona };
         if (mPatient.media) colObj.dup__of_reason = { label: mPatient.media };
         if (mPatient.razon) colObj.estado_17 = { label: mPatient.razon };
         if (mPatient.correo) colObj.correo = { email: mPatient.correo, text: mPatient.correo };
-        // Location: try value (JSON) first, then text fallback
         let locSet = false;
         if (mPatient.ubicacion_raw) {
           try { const loc = JSON.parse(mPatient.ubicacion_raw); if (loc.lat) { colObj.ubicaci_n = loc; locSet = true; } } catch {}
@@ -685,10 +748,8 @@ export default function App() {
         if (!locSet && mPatient.ubicacion_text) {
           colObj.ubicaci_n = { address: mPatient.ubicacion_text };
         }
-        console.log("[Cotizador] Final column_values:", JSON.stringify(colObj));
-      } else {
-        console.log("[Cotizador] No patient data - mPatient:", mPatient);
       }
+      console.log("[Cotizador] column_values:", JSON.stringify(colObj));
 
       const cv = JSON.stringify(colObj).replace(/"/g, '\\"');
       const result = await mondayApi(mToken, `mutation { create_item(board_id: ${boardId}, group_id: "${mGroupId}", item_name: "${mName.replace(/"/g, '\\"')}", column_values: "${cv}", create_labels_if_missing: true) { id } }`);
@@ -854,6 +915,20 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+                  {/* PGM Optimization */}
+                  {pgmOpt.matrixEntry && (
+                    <div style={{ marginTop: 6, background: "#e3f2fd", borderRadius: 6, padding: "6px 8px", border: "1px solid #90caf9" }}>
+                      <div style={{ fontSize: 9, fontWeight: 700, color: "#1565c0", marginBottom: 2 }}>🔬 PGM Optimizado</div>
+                      <div style={{ fontSize: 9, color: "#1565c0" }}>Claves: {pgmOpt.matrixEntry.c.join(" + ")}</div>
+                      <div style={{ fontSize: 9, color: "#1565c0" }}>Costo: ${pgmOpt.matrixEntry.p.toFixed(2)}</div>
+                      {pgmOpt.matrixEntry.s && pgmOpt.matrixEntry.s > pgmOpt.matrixEntry.p && (
+                        <div style={{ fontSize: 9, color: "#1b7a3a", fontWeight: 600 }}>Ahorro vs separado: ${(pgmOpt.matrixEntry.s - pgmOpt.matrixEntry.p).toFixed(2)}</div>
+                      )}
+                    </div>
+                  )}
+                  {pgmOpt.individualStudies.length > 0 && pgmOpt.categories.length > 0 && (
+                    <div style={{ fontSize: 8, color: "#999", marginTop: 2 }}>+ {pgmOpt.individualStudies.length} estudio{pgmOpt.individualStudies.length > 1 ? "s" : ""} individual{pgmOpt.individualStudies.length > 1 ? "es" : ""} (sin optimizar)</div>
+                  )}
                   {pkgs.length > 0 && <div style={{ fontSize: 8, color: "#999", marginTop: 4 }}>Costo paquete: {pkgs.map(p => `${p.nombre} $${p.costoOrthin}`).join(", ")}</div>}
                   <div style={{ marginTop: 4, fontSize: 8, color: "#ccc" }}>
                     {selected.map(s => { const sp = isSocio ? s.p * 0.85 : s.p; const m = sp > 0 ? ((sp - (s.co||0)) / sp * 100) : 0; return (
@@ -1010,10 +1085,15 @@ export default function App() {
                   <input type="text" value={mName} onChange={e => setMName(e.target.value)} placeholder="Nombre del paciente..." style={{ width: "100%", padding: "10px", border: "1px solid #ddd", borderRadius: 6, fontSize: 13, fontFamily: font, boxSizing: "border-box" }} />
                 </div>
                 <div style={{ marginBottom: 12 }}>
-                  <div style={{ fontSize: 11, color: "#666", marginBottom: 4 }}>Grupo (mes)</div>
-                  <select value={mGroupId} onChange={e => setMGroupId(e.target.value)} style={{ width: "100%", padding: "10px", border: "1px solid #ddd", borderRadius: 6, fontSize: 13, fontFamily: font, boxSizing: "border-box", background: "#fff" }}>
-                    {mGroups.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
-                  </select>
+                  <div style={{ fontSize: 11, color: "#666", marginBottom: 4 }}>Año / Grupo (mes)</div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <select value={mBoardYear} onChange={e => changeYear(parseInt(e.target.value))} style={{ width: 90, padding: "10px", border: "1px solid #ddd", borderRadius: 6, fontSize: 13, fontFamily: font, boxSizing: "border-box", background: "#fff" }}>
+                      {Object.keys(DIARIO_BOARDS).map(y => <option key={y} value={y}>{y}</option>)}
+                    </select>
+                    <select value={mGroupId} onChange={e => setMGroupId(e.target.value)} style={{ flex: 1, padding: "10px", border: "1px solid #ddd", borderRadius: 6, fontSize: 13, fontFamily: font, boxSizing: "border-box", background: "#fff" }}>
+                      {mGroups.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
+                    </select>
+                  </div>
                 </div>
                 <div style={{ fontSize: 10, color: "#888", marginBottom: 12, background: "#faf8fc", padding: "8px", borderRadius: 6 }}>
                   <div><strong>{selected.length} estudios</strong> · Total: {fmt(totalFinal)}</div>
