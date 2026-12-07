@@ -407,8 +407,25 @@ function calcOrthinCost(selected) {
     totalCost += 698.32;
     ["Perfil Hormonal Femenino Completo","Perfil Tiroideo con TSH","Cortisol en Sangre"].forEach(n => consumed.add(n));
   }
-  for (const s of selected) { if (!consumed.has(s.n)) totalCost += (s.co || 0); }
+  for (const s of selected) { if (!consumed.has(s.n)) totalCost += (s.co_ort || s.co || 0); }
   return totalCost;
+}
+
+function calcTotalPGMCost(selected, pgmOpt) {
+  let total = 0;
+  // Matrix-optimized studies
+  if (pgmOpt.matrixEntry) {
+    total += pgmOpt.matrixEntry.p;
+  } else {
+    // Category studies without matrix match → use individual PGM cost
+    pgmOpt.catStudies.forEach(name => {
+      const s = selected.find(x => x.n === name);
+      if (s) total += (s.co || 0);
+    });
+  }
+  // Individual (non-category) studies
+  pgmOpt.individualStudies.forEach(s => { total += (s.co || 0); });
+  return total;
 }
 
 // ── PGM OPTIMIZATION ──
@@ -615,6 +632,8 @@ export default function App() {
   const pkgResult = useMemo(() => detectPackages(selected, isSocio), [selected, isSocio]);
   const orthinCost = useMemo(() => calcOrthinCost(selected), [selected]);
   const pgmOpt = useMemo(() => calcPGMOptimal(selected), [selected]);
+  const pgmTotalCost = useMemo(() => calcTotalPGMCost(selected, pgmOpt), [selected, pgmOpt]);
+  const pgmSepCost = useMemo(() => selected.reduce((s, x) => s + (x.co || 0), 0), [selected]);
   const { matched: pkgs, individual: indStudies, indSubtotal, indFinal, pkgTotal, totalFinal, notices, upsell, consumed } = pkgResult;
   const rawSubtotal = selected.reduce((s, x) => s + x.p, 0);
   const compTotal = selected.reduce((s, x) => {
@@ -917,36 +936,58 @@ export default function App() {
                 <div style={{ padding: "8px 16px", background: "#faf8fc", borderTop: "1px dashed #e0dce6" }}>
                   <div style={{ fontSize: 9, fontWeight: 700, color: "#bbb", textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 }}>Análisis Interno</div>
                   {upsell && <div style={{ fontSize: 10, color: C.orange, fontWeight: 600, marginBottom: 6, background: "#fff8f0", padding: "6px 8px", borderRadius: 4, border: "1px solid #ffe0c0" }}>💡 Upsell: {upsell}</div>}
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {[{ l: "Costo Orthin", v: fmt(orthinCost), c: "#c62828" }, { l: "Ganancia", v: fmt(profit), c: profit >= 0 ? "#1b7a3a" : "#c62828" }, { l: "Margen", v: margin.toFixed(1) + "%", c: margin >= 40 ? "#1b7a3a" : margin >= 25 ? "#e65100" : "#c62828" }].map(({ l, v, c }) => (
-                      <div key={l} style={{ flex: 1, background: "#fff", borderRadius: 5, padding: "5px 6px", textAlign: "center", border: "1px solid #eee" }}>
-                        <div style={{ fontSize: 8, color: "#999" }}>{l}</div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: c }}>{v}</div>
+                  {/* Summary cards: PGM vs Orthin vs Margen */}
+                  <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
+                    {[
+                      { l: "Costo PGM", v: fmt(pgmTotalCost), c: "#1565c0", sub: pgmTotalCost < pgmSepCost ? `Opt -$${(pgmSepCost-pgmTotalCost).toFixed(0)}` : null },
+                      { l: "Costo Orthin", v: fmt(orthinCost), c: "#c62828" },
+                      { l: "Ganancia", v: fmt(totalFinal - pgmTotalCost), c: (totalFinal - pgmTotalCost) >= 0 ? "#1b7a3a" : "#c62828" },
+                      { l: "Margen PGM", v: (totalFinal > 0 ? ((totalFinal - pgmTotalCost) / totalFinal * 100) : 0).toFixed(1) + "%", c: (totalFinal > 0 ? ((totalFinal - pgmTotalCost) / totalFinal * 100) : 0) >= 40 ? "#1b7a3a" : ((totalFinal > 0 ? ((totalFinal - pgmTotalCost) / totalFinal * 100) : 0) >= 25 ? "#e65100" : "#c62828") }
+                    ].map(({ l, v, c, sub }) => (
+                      <div key={l} style={{ flex: 1, background: "#fff", borderRadius: 5, padding: "4px 4px", textAlign: "center", border: "1px solid #eee" }}>
+                        <div style={{ fontSize: 7, color: "#999" }}>{l}</div>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: c }}>{v}</div>
+                        {sub && <div style={{ fontSize: 7, color: "#1b7a3a", fontWeight: 600 }}>{sub}</div>}
                       </div>
                     ))}
                   </div>
-                  {/* PGM Optimization */}
+                  {/* PGM Optimization detail */}
                   {pgmOpt.matrixEntry && (
-                    <div style={{ marginTop: 6, background: "#e3f2fd", borderRadius: 6, padding: "6px 8px", border: "1px solid #90caf9" }}>
-                      <div style={{ fontSize: 9, fontWeight: 700, color: "#1565c0", marginBottom: 2 }}>🔬 PGM Optimizado</div>
-                      <div style={{ fontSize: 9, color: "#1565c0" }}>Claves: {pgmOpt.matrixEntry.c.join(" + ")}</div>
-                      <div style={{ fontSize: 9, color: "#1565c0" }}>Costo: ${pgmOpt.matrixEntry.p.toFixed(2)}</div>
+                    <div style={{ background: "#e3f2fd", borderRadius: 6, padding: "5px 8px", marginBottom: 4, border: "1px solid #90caf9" }}>
+                      <div style={{ fontSize: 9, fontWeight: 700, color: "#1565c0" }}>🔬 Claves PGM optimizadas: {pgmOpt.matrixEntry.c.join(" + ")} = ${pgmOpt.matrixEntry.p.toFixed(2)}</div>
                       {pgmOpt.matrixEntry.s && pgmOpt.matrixEntry.s > pgmOpt.matrixEntry.p && (
-                        <div style={{ fontSize: 9, color: "#1b7a3a", fontWeight: 600 }}>Ahorro vs separado: ${(pgmOpt.matrixEntry.s - pgmOpt.matrixEntry.p).toFixed(2)}</div>
+                        <div style={{ fontSize: 8, color: "#1b7a3a" }}>Ahorro vs separado: ${(pgmOpt.matrixEntry.s - pgmOpt.matrixEntry.p).toFixed(2)} ({pgmOpt.catStudies.join(" + ")})</div>
                       )}
                     </div>
                   )}
-                  {pgmOpt.individualStudies.length > 0 && pgmOpt.categories.length > 0 && (
-                    <div style={{ fontSize: 8, color: "#999", marginTop: 2 }}>+ {pgmOpt.individualStudies.length} estudio{pgmOpt.individualStudies.length > 1 ? "s" : ""} individual{pgmOpt.individualStudies.length > 1 ? "es" : ""} (sin optimizar)</div>
-                  )}
-                  {pkgs.length > 0 && <div style={{ fontSize: 8, color: "#999", marginTop: 4 }}>Costo paquete: {pkgs.map(p => `${p.nombre} $${p.costoOrthin}`).join(", ")}</div>}
-                  <div style={{ marginTop: 4, fontSize: 8, color: "#ccc" }}>
-                    {selected.map(s => { const sp = isSocio ? s.p * 0.85 : s.p; const m = sp > 0 ? ((sp - (s.co||0)) / sp * 100) : 0; return (
-                      <div key={s.n} style={{ display: "flex", justifyContent: "space-between", padding: "1px 0" }}>
-                        <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.n}</span>
-                        <span style={{ color: m >= 40 ? "#1b7a3a" : m >= 25 ? "#e65100" : "#c62828", fontWeight: 700, marginLeft: 4 }}>{m.toFixed(0)}%</span>
-                      </div>
-                    ); })}
+                  {/* Study-by-study comparison table */}
+                  <div style={{ marginTop: 4, fontSize: 8 }}>
+                    <div style={{ display: "flex", padding: "2px 0", borderBottom: "1px solid #ddd", fontWeight: 700, color: "#888" }}>
+                      <span style={{ flex: 1 }}>Estudio</span>
+                      <span style={{ width: 55, textAlign: "right" }}>PGM</span>
+                      <span style={{ width: 55, textAlign: "right" }}>Orthin</span>
+                      <span style={{ width: 35, textAlign: "right" }}>Mejor</span>
+                    </div>
+                    {selected.map(s => {
+                      const pgm = s.co || 0;
+                      const ort = s.co_ort || 0;
+                      const best = pgm > 0 && ort > 0 ? (pgm <= ort ? "PGM" : "ORT") : (pgm > 0 ? "PGM" : (ort > 0 ? "ORT" : "-"));
+                      const isCat = pgmOpt.catStudies.includes(s.n);
+                      return (
+                        <div key={s.n} style={{ display: "flex", padding: "2px 0", borderBottom: "1px solid #f0f0f0", color: isCat ? "#1565c0" : "#999" }}>
+                          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isCat ? "🔬 " : ""}{s.n}</span>
+                          <span style={{ width: 55, textAlign: "right", fontWeight: 600, color: best === "PGM" ? "#1565c0" : "#999" }}>{pgm > 0 ? `$${pgm.toFixed(0)}` : "-"}</span>
+                          <span style={{ width: 55, textAlign: "right", fontWeight: 600, color: best === "ORT" ? "#c62828" : "#999" }}>{ort > 0 ? `$${ort.toFixed(0)}` : "-"}</span>
+                          <span style={{ width: 35, textAlign: "right", fontWeight: 700, fontSize: 7, color: best === "PGM" ? "#1565c0" : (best === "ORT" ? "#e65100" : "#ccc") }}>{best}</span>
+                        </div>
+                      );
+                    })}
+                    <div style={{ display: "flex", padding: "3px 0", fontWeight: 700, color: "#444", borderTop: "1px solid #bbb", marginTop: 2 }}>
+                      <span style={{ flex: 1 }}>TOTAL</span>
+                      <span style={{ width: 55, textAlign: "right", color: "#1565c0" }}>${pgmTotalCost.toFixed(0)}</span>
+                      <span style={{ width: 55, textAlign: "right", color: "#c62828" }}>${orthinCost.toFixed(0)}</span>
+                      <span style={{ width: 35, textAlign: "right", fontSize: 7, color: pgmTotalCost <= orthinCost ? "#1565c0" : "#e65100" }}>{pgmTotalCost <= orthinCost ? "PGM" : "ORT"}</span>
+                    </div>
                   </div>
                   <button onClick={openMonday} style={{ width: "100%", padding: "8px", background: "#fff", color: C.purple, border: `1px solid ${C.purpleLight}`, borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: "pointer", marginTop: 8, fontFamily: font }}>📋 Enviar a Monday.com</button>
                 </div>
